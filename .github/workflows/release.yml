@@ -14,7 +14,7 @@ permissions:
 jobs:
   query:
     name: "Check for updates"
-    runs-on: macos-15
+    runs-on: macos-latest
     outputs:
       curl_version: ${{ steps.query.outputs.curl_version }}
       needs_update: ${{ steps.query.outputs.needs_update }}
@@ -48,7 +48,7 @@ jobs:
     name: "Compile"
     needs: query
     if: needs.query.outputs.needs_update == 'yes'
-    runs-on: macos-15
+    runs-on: macos-latest
     outputs:
       framework_checksum: ${{ steps.prepare.outputs.framework_checksum }}
     steps:
