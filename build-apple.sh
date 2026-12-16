@@ -254,8 +254,16 @@ create_framework() {
     SDK=$1
     IS_FAT=$2
 
-    mkdir -p "$BUILDDIR/$SDK/curl.framework/Headers"
-    mkdir -p "$BUILDDIR/$SDK/curl.framework/Resources"
+    local FRAMEWORK_DIR="$BUILDDIR/$SDK/curl.framework"
+    local RESOURCES_DIR="$FRAMEWORK_DIR/Resources"
+    case "$SDK" in
+        iphoneos|iphonesimulator)
+            # iOS frameworks keep resources alongside Info.plist.
+            RESOURCES_DIR="$FRAMEWORK_DIR"
+            ;;
+    esac
+
+    mkdir -p "$FRAMEWORK_DIR/Headers" "$RESOURCES_DIR"
 
     if [ -z "$IS_FAT" ]; then
         echo "- Create framework for $SDK"
@@ -275,12 +283,12 @@ create_framework() {
         LIBS+=("$BUILDDIR/$SDK/libssh2$POSTFIX/lib/libssh2.a")
     fi
 
-    libtool -no_warning_for_no_symbols -static -o "$BUILDDIR/$SDK/curl.framework/curl" "${LIBS[@]}"
+    libtool -no_warning_for_no_symbols -static -o "$FRAMEWORK_DIR/curl" "${LIBS[@]}"
 
     HEADERS=("$BUILDDIR/$SDK/libssl-arm64/include"/* \
         "$BUILDDIR/$SDK/libcurl-arm64/include/curl"/*)
 
-    cp -r "${HEADERS[@]}" "$BUILDDIR/$SDK/curl.framework/Headers"
+    cp -r "${HEADERS[@]}" "$FRAMEWORK_DIR/Headers"
 
     # Use the generated configuration of the last slice built for this platform.
     if ! grep -qx '#define USE_APPLE_SECTRUST 1' "$BUILDDIR/libcurl/lib/curl_config.h"; then
@@ -290,11 +298,11 @@ create_framework() {
             echo "- Download CA bundle"
             curl -fsSL "https://curl.se/ca/cacert.pem" -o "$CERTS"
         fi
-        cp "$CERTS" "$BUILDDIR/$SDK/curl.framework/Resources"
+        cp "$CERTS" "$RESOURCES_DIR"
     fi
-    cp "$BUILDDIR/libcurl/COPYING" "$BUILDDIR/$SDK/curl.framework/Resources/curl-LICENSE.txt"
+    cp "$BUILDDIR/libcurl/COPYING" "$RESOURCES_DIR/curl-LICENSE.txt"
     if [ "$WITH_LIBSSH2" = 1 ]; then
-        cp "$BUILDDIR/libssh2/COPYING" "$BUILDDIR/$SDK/curl.framework/Resources/libssh2-LICENSE.txt"
+        cp "$BUILDDIR/libssh2/COPYING" "$RESOURCES_DIR/libssh2-LICENSE.txt"
     fi
 
     SUPPORTED_PLATFORM=$SDK
@@ -303,7 +311,7 @@ create_framework() {
     fi
 
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html#//apple_ref/doc/uid/20001431-102088
-    cat > "$BUILDDIR/$SDK/curl.framework/Info.plist" <<EOF
+    cat > "$FRAMEWORK_DIR/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
