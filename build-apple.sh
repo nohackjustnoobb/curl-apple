@@ -251,19 +251,23 @@ fatten() {
 }
 
 create_framework() {
-    SDK=$1
-    IS_FAT=$2
+    local SDK=$1
+    local IS_FAT=$2
 
     local FRAMEWORK_DIR="$BUILDDIR/$SDK/curl.framework"
-    local RESOURCES_DIR="$FRAMEWORK_DIR/Resources"
+    local CONTENT_DIR="$FRAMEWORK_DIR"
+    local RESOURCES_DIR="$FRAMEWORK_DIR"
+    local SUPPORTED_PLATFORM="$SDK"
     case "$SDK" in
-        iphoneos|iphonesimulator)
-            # iOS frameworks keep resources alongside Info.plist.
-            RESOURCES_DIR="$FRAMEWORK_DIR"
+        macosx|maccatalyst)
+            # macOS and Mac Catalyst require versioned framework bundles.
+            CONTENT_DIR="$FRAMEWORK_DIR/Versions/A"
+            RESOURCES_DIR="$CONTENT_DIR/Resources"
+            SUPPORTED_PLATFORM="MacOSX"
             ;;
     esac
 
-    mkdir -p "$FRAMEWORK_DIR/Headers" "$RESOURCES_DIR"
+    mkdir -p "$CONTENT_DIR/Headers" "$RESOURCES_DIR"
 
     if [ -z "$IS_FAT" ]; then
         echo "- Create framework for $SDK"
@@ -283,12 +287,12 @@ create_framework() {
         LIBS+=("$BUILDDIR/$SDK/libssh2$POSTFIX/lib/libssh2.a")
     fi
 
-    libtool -no_warning_for_no_symbols -static -o "$FRAMEWORK_DIR/curl" "${LIBS[@]}"
+    libtool -no_warning_for_no_symbols -static -o "$CONTENT_DIR/curl" "${LIBS[@]}"
 
     HEADERS=("$BUILDDIR/$SDK/libssl-arm64/include"/* \
         "$BUILDDIR/$SDK/libcurl-arm64/include/curl"/*)
 
-    cp -r "${HEADERS[@]}" "$FRAMEWORK_DIR/Headers"
+    cp -r "${HEADERS[@]}" "$CONTENT_DIR/Headers"
 
     # Use the generated configuration of the last slice built for this platform.
     if ! grep -qx '#define USE_APPLE_SECTRUST 1' "$BUILDDIR/libcurl/lib/curl_config.h"; then
@@ -305,13 +309,8 @@ create_framework() {
         cp "$BUILDDIR/libssh2/COPYING" "$RESOURCES_DIR/libssh2-LICENSE.txt"
     fi
 
-    SUPPORTED_PLATFORM=$SDK
-    if [ "$SDK" = "maccatalyst" ]; then
-        SUPPORTED_PLATFORM="MacOSX"
-    fi
-
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html#//apple_ref/doc/uid/20001431-102088
-    cat > "$FRAMEWORK_DIR/Info.plist" <<EOF
+    cat > "$RESOURCES_DIR/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -337,6 +336,13 @@ create_framework() {
 </dict>
 </plist>
 EOF
+
+    if [ "$CONTENT_DIR" != "$FRAMEWORK_DIR" ]; then
+        ln -s A "$FRAMEWORK_DIR/Versions/Current"
+        ln -s Versions/Current/curl "$FRAMEWORK_DIR/curl"
+        ln -s Versions/Current/Headers "$FRAMEWORK_DIR/Headers"
+        ln -s Versions/Current/Resources "$FRAMEWORK_DIR/Resources"
+    fi
 }
 
 

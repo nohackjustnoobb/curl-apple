@@ -59,7 +59,7 @@ jobs:
         id: compile
         run: |
           ./build-apple.sh ${{ needs.query.outputs.curl_version }}
-          zip -r curl.xcframework.zip curl.xcframework/
+          zip -r -y curl.xcframework.zip curl.xcframework/
       - name: Capture Build Errors
         uses: actions/upload-artifact@26f96dfa697d77e81fd5907df203aa23a56210a8 # pin@v4.3.0
         if: failure()
